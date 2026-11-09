@@ -24,17 +24,19 @@ interface TaskManagerProps {
   initialTasks: Task[];
   projects?: { id: string; name: string }[] | Project[];
   onTasksChange?: (updatedTasks: Task[]) => void;
+  openImportOnMount?: boolean;
 }
 
 export function TaskManager({
   initialTasks,
   projects = [],
   onTasksChange,
+  openImportOnMount = false,
 }: TaskManagerProps) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
 
   // Screenshot import state
-  const [isScreenshotModalOpen, setIsScreenshotModalOpen] = useState(false);
+  const [isScreenshotModalOpen, setIsScreenshotModalOpen] = useState(openImportOnMount);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [draftTasks, setDraftTasks] = useState<DraftTask[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);

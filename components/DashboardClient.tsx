@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { StatCard } from "@/components/StatCard";
@@ -68,6 +68,10 @@ export function DashboardClient({
 
   // Modals state
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [importOnOpen, setImportOnOpen] = useState(false);
+  useEffect(() => {
+    if (activeTab !== "Tasks") setImportOnOpen(false);
+  }, [activeTab]);
   const [isGitModalOpen, setIsGitModalOpen] = useState(false);
   const [isSnippetModalOpen, setIsSnippetModalOpen] = useState(false);
 
@@ -230,6 +234,7 @@ export function DashboardClient({
               initialTasks={tasks}
               projects={projects}
               onTasksChange={(updated) => setTasks(updated)}
+              openImportOnMount={importOnOpen}
             />
           ) : activeTab === "Projects" ? (
             <ProjectManager
@@ -278,6 +283,11 @@ export function DashboardClient({
         onClose={() => setIsTaskModalOpen(false)}
         onSubmit={handleCreateTask}
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+        onImportImage={() => {
+          setIsTaskModalOpen(false);
+          setImportOnOpen(true);
+          setActiveTab("Tasks");
+        }}
       />
 
       <GitMessageModal
