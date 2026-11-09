@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useState } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { StatCard } from "@/components/StatCard";
@@ -28,7 +28,7 @@ import {
 } from "@/components/icons";
 import { NavTab, Task, Project, CodeSnippet, WorkLog, LearningEntry, UserSettings, DEFAULT_USER_SETTINGS, isOverdue } from "@/components/types";
 import { clientSignout } from "@/lib/auth/client";
-import { createTask, updateTask, TaskInput } from "@/app/tasks/actions";
+import { createTask, TaskInput } from "@/app/tasks/actions";
 import { createSnippet, SnippetInput } from "@/app/snippets/actions";
 import { toast } from "@/components/Toast";
 
@@ -71,7 +71,6 @@ export function DashboardClient({
   const [isGitModalOpen, setIsGitModalOpen] = useState(false);
   const [isSnippetModalOpen, setIsSnippetModalOpen] = useState(false);
 
-  const [, startTransition] = useTransition();
 
   // Dynamic statistics counts derived from real tasks & projects
   const activeProjectsCount = projects.filter((p) => p.status !== "Archived").length;
@@ -84,27 +83,6 @@ export function DashboardClient({
   const snippetLanguagesCount = new Set(snippets.map((s) => s.language)).size;
 
   // Task actions with Supabase persistence
-  const handleToggleTask = (id: string) => {
-    const target = tasks.find((t) => t.id === id);
-    if (!target) return;
-
-    const nextCompleted = !target.completed;
-    // Optimistic UI update
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: nextCompleted } : t))
-    );
-
-    startTransition(async () => {
-      const res = await updateTask(id, { completed: nextCompleted });
-      if (res?.error) {
-        toast.error("Failed to update task", { description: res.error });
-        setTasks(tasks);
-      } else {
-        toast.info(nextCompleted ? "Task marked completed" : "Task reopened");
-      }
-    });
-  };
-
   const handleCreateTask = async (data: TaskInput) => {
     const res = await createTask(data);
     if (res?.error) {
@@ -236,7 +214,6 @@ export function DashboardClient({
                   <TodayTasks
                     tasks={tasks}
                     searchQuery={searchQuery}
-                    onToggleTask={handleToggleTask}
                     onOpenNewTask={() => setIsTaskModalOpen(true)}
                     onViewAll={() => setActiveTab("Tasks")}
                   />

@@ -19,7 +19,6 @@ const byUrgency = (a: Task, b: Task) => {
 interface TodayTasksProps {
   tasks: Task[];
   searchQuery: string;
-  onToggleTask: (id: string) => void;
   onOpenNewTask: () => void;
   onViewAll: () => void;
 }
@@ -27,7 +26,6 @@ interface TodayTasksProps {
 export function TodayTasks({
   tasks,
   searchQuery,
-  onToggleTask,
   onOpenNewTask,
   onViewAll,
 }: TodayTasksProps) {
@@ -118,25 +116,23 @@ export function TodayTasks({
           visibleTasks.map((task) => (
             <div
               key={task.id}
-              onClick={() => onToggleTask(task.id)}
-              className={`group flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer transition-all duration-150 ${
+              className={`group flex items-start gap-3 rounded-lg border p-3.5 transition-all duration-150 ${
                 task.completed
                   ? "bg-white/[0.01] border-white/5 opacity-60"
-                  : "bg-white/[0.03] border-white/5 hover:border-violet-500/30 hover:bg-white/[0.04]"
+                  : "bg-white/[0.03] border-white/5"
               }`}
             >
-              {/* Checkbox */}
-              <button
-                type="button"
-                aria-label={`Mark task ${task.title} as ${task.completed ? "pending" : "complete"}`}
-                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+              {/* Status indicator (read-only; complete tasks from the Tasks page) */}
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                   task.completed
                     ? "border-violet-500 bg-violet-600 text-white"
-                    : "border-zinc-600 bg-zinc-900 group-hover:border-violet-400"
+                    : "border-zinc-600 bg-zinc-900"
                 }`}
               >
                 {task.completed && <Check className="w-3 h-3 stroke-[3]" />}
-              </button>
+              </span>
 
               {/* Task Details */}
               <div className="flex-1 min-w-0">
