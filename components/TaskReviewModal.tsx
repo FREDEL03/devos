@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Modal } from "./Modal";
 import { CheckSquare, X, Edit2, Trash2, Calendar, AlertTriangle, Loader2 } from "./icons";
 import { Priority } from "./types";
 
@@ -95,17 +96,18 @@ export function TaskReviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <Modal labelledBy="task-review-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" disableClose={isSaving} closeOnOverlay={false}>
       <div className="relative w-full max-w-2xl rounded-xl border border-white/10 bg-[#121217] p-5 shadow-2xl">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between border-b border-white/5 pb-3">
           <div>
-            <h3 className="text-base font-semibold text-white">Review Suggested Tasks</h3>
+            <h3 id="task-review-title" className="text-base font-semibold text-white">Review Suggested Tasks</h3>
             <p className="mt-0.5 text-xs text-zinc-400">
               {selectedCount} of {draftTasks.length} selected • Edit before saving
             </p>
           </div>
           <button
+            aria-label="Close"
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
             disabled={isSaving}
@@ -332,6 +334,6 @@ export function TaskReviewModal({
           </ul>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

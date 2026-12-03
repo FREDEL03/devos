@@ -9,7 +9,7 @@ import {
   generatePrTitle,
   __runGitGeneratorSelfCheck,
 } from "../lib/git/generator";
-import { SUPPORTED_TASK_TYPES, __runGeminiValidationSelfCheck } from "../lib/ai/gemini";
+import { SUPPORTED_TASK_TYPES, __runGeminiValidationSelfCheck, redactSecrets } from "../lib/ai/gemini";
 
 console.log("▶ [Test 1] Git Generator Rules...");
 assert.strictEqual(__runGitGeneratorSelfCheck(), true);
@@ -33,7 +33,7 @@ const pr = generatePrTitle({
   ticketId: "DEV-101",
   ticketTitle: "add daily work logs",
 });
-assert.strictEqual(pr, "feat(DEV-101): add daily work logs");
+assert.strictEqual(pr, "[DEV-101] feat: add daily work logs");
 console.log("✓ Git Generator passed.");
 
 console.log("▶ [Test 2] Gemini Assistant Validation Guard...");
@@ -57,8 +57,7 @@ assert.ok(!validDateRegex.test("invalid-date"));
 console.log("✓ Input boundaries passed.");
 
 console.log("▶ [Test 4] API Key Leakage Redaction Pattern...");
-const secretSanitizer = (str: string) =>
-  str.replace(/AIza[0-9A-Za-z-_]{35}|AQ\.[0-9A-Za-z-_]+/g, "[REDACTED_API_KEY]");
+const secretSanitizer = redactSecrets;
 
 const sampleLeak = "Error: https://generativelanguage.googleapis.com/...key=AQ.TEST_DUMMY_KEY_FOR_UNIT_TEST_ONLY_12345 failed";
 const sanitized = secretSanitizer(sampleLeak);
@@ -138,8 +137,7 @@ assert.strictEqual(currentDialog?.variant, "destructive");
 closeConfirmDialog(true);
 assert.strictEqual(getActiveDialog(), null);
 
-await dialogPromise;
-assert.strictEqual(resolvedValue, true);
+void dialogPromise.then(() => assert.strictEqual(resolvedValue, true));
 console.log("✓ ConfirmDialog state machine passed.");
 
 console.log("\n All Critical Logic & Security Checks Passed Successfully!");

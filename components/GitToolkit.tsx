@@ -26,6 +26,7 @@ import {
 import { logCopyActivity } from "@/app/activity/actions";
 import { toast } from "./Toast";
 import { confirmDialog } from "./ConfirmDialog";
+import { Modal } from "./Modal";
 
 interface GitToolkitProps {
   initialTemplates?: GitTemplate[];
@@ -556,7 +557,11 @@ export function GitToolkit({ initialTemplates = [] }: GitToolkitProps) {
 
       {/* Save Template Modal */}
       {isTemplateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <Modal
+          labelledBy="git-template-title"
+          onClose={() => setIsTemplateModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
             onClick={() => setIsTemplateModalOpen(false)}
@@ -565,10 +570,11 @@ export function GitToolkit({ initialTemplates = [] }: GitToolkitProps) {
             <div className="flex items-center justify-between pb-3 border-b border-white/5">
               <div className="flex items-center gap-2">
                 <Bookmark className="w-4 h-4 text-violet-400" />
-                <h3 className="text-sm font-semibold text-white">Save Reusable Git Template</h3>
+                <h3 id="git-template-title" className="text-sm font-semibold text-white">Save Reusable Git Template</h3>
               </div>
               <button
                 onClick={() => setIsTemplateModalOpen(false)}
+                aria-label="Close"
                 className="text-zinc-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -615,7 +621,7 @@ export function GitToolkit({ initialTemplates = [] }: GitToolkitProps) {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

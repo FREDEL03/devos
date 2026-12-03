@@ -202,3 +202,16 @@ export interface ActivityLog {
   created_at: string;
 }
 
+
+// DB row -> UI model mappers (shared by dashboard and managers)
+export const toTask = (r: Omit<Task, "priority" | "status" | "dueDate"> & { priority: string; status: string }): Task => ({
+  ...r,
+  priority: r.priority as Priority,
+  status: r.status as TaskStatus,
+  dueDate: r.due_date || undefined,
+});
+
+export const toSnippet = (r: Omit<CodeSnippet, "tags"> & { tags?: string[] | null }): CodeSnippet => ({
+  ...r,
+  tags: r.tags || [],
+});

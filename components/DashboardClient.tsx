@@ -17,16 +17,14 @@ import { AIAssistant } from "@/components/AIAssistant";
 import { ActivityLogManager } from "@/components/ActivityLogManager";
 import { LearningManager } from "@/components/LearningManager";
 import { SettingsManager } from "@/components/SettingsManager";
-import { GitMessageModal } from "@/components/GitMessageModal";
 import { SnippetModal } from "@/components/SnippetModal";
-import { DedicatedViews } from "@/components/DedicatedViews";
 import {
   FolderGit2,
   Clock,
   CheckSquare,
   Code2,
 } from "@/components/icons";
-import { NavTab, Task, Project, CodeSnippet, WorkLog, LearningEntry, UserSettings, DEFAULT_USER_SETTINGS, isOverdue } from "@/components/types";
+import { NavTab, Task, Project, CodeSnippet, WorkLog, LearningEntry, UserSettings, DEFAULT_USER_SETTINGS, isOverdue, toTask, toSnippet } from "@/components/types";
 import { clientSignout } from "@/lib/auth/client";
 import { createTask, TaskInput } from "@/app/tasks/actions";
 import { createSnippet, SnippetInput } from "@/app/snippets/actions";
@@ -72,7 +70,6 @@ export function DashboardClient({
   useEffect(() => {
     if (activeTab !== "Tasks") setImportOnOpen(false);
   }, [activeTab]);
-  const [isGitModalOpen, setIsGitModalOpen] = useState(false);
   const [isSnippetModalOpen, setIsSnippetModalOpen] = useState(false);
 
 
@@ -94,19 +91,7 @@ export function DashboardClient({
       return { error: res.error };
     }
     if (res?.data) {
-      const created: Task = {
-        id: res.data.id,
-        user_id: res.data.user_id,
-        title: res.data.title,
-        description: res.data.description,
-        priority: res.data.priority as any,
-        status: res.data.status as any,
-        completed: res.data.completed,
-        due_date: res.data.due_date,
-        dueDate: res.data.due_date || undefined,
-        created_at: res.data.created_at,
-        updated_at: res.data.updated_at,
-      };
+      const created = toTask(res.data);
       setTasks((prev) => [created, ...prev]);
       toast.success("Task created", { description: `"${created.title}" added to your workspace.` });
     }
@@ -119,17 +104,7 @@ export function DashboardClient({
       return { error: res.error };
     }
     if (res?.data) {
-      const created: CodeSnippet = {
-        id: res.data.id,
-        user_id: res.data.user_id,
-        title: res.data.title,
-        description: res.data.description,
-        code: res.data.code,
-        language: res.data.language,
-        tags: res.data.tags || [],
-        created_at: res.data.created_at,
-        updated_at: res.data.updated_at,
-      };
+      const created = toSnippet(res.data);
       setSnippets((prev) => [created, ...prev]);
       toast.success("Snippet saved", { description: `"${created.title}" saved to library.` });
     }
@@ -254,7 +229,7 @@ export function DashboardClient({
             <ActivityLogManager />
           ) : activeTab === "Learning Tracker" ? (
             <LearningManager initialEntries={learningEntries} />
-          ) : activeTab === "Settings" ? (
+          ) : (
             <SettingsManager
               initialSettings={initialDbSettings || { ...DEFAULT_USER_SETTINGS, user_id: user?.id }}
               user={{
@@ -262,16 +237,6 @@ export function DashboardClient({
                 email: user?.email,
                 fullName: user?.fullName,
               }}
-            />
-          ) : (
-            <DedicatedViews
-              activeTab={activeTab}
-              tasks={tasks}
-              projects={projects}
-              snippets={snippets}
-              onOpenNewTask={() => setIsTaskModalOpen(true)}
-              onOpenSnippetModal={() => setIsSnippetModalOpen(true)}
-              onOpenGitModal={() => setIsGitModalOpen(true)}
             />
           )}
         </main>
@@ -288,11 +253,6 @@ export function DashboardClient({
           setImportOnOpen(true);
           setActiveTab("Tasks");
         }}
-      />
-
-      <GitMessageModal
-        isOpen={isGitModalOpen}
-        onClose={() => setIsGitModalOpen(false)}
       />
 
       <SnippetModal

@@ -17,15 +17,22 @@ export function ActivityLogManager() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getActivityLogs({ page: 1 }).then((res) => {
-      if (res.error) {
-        setError(res.error);
-      } else {
-        setLogs(res.data);
-        setHasMore(res.hasMore);
-      }
-      setLoading(false);
-    });
+    let cancelled = false;
+    getActivityLogs({ page: 1 })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.error) {
+          setError(res.error);
+        } else {
+          setLogs(res.data);
+          setHasMore(res.hasMore);
+        }
+      })
+      .catch(() => !cancelled && setError("Failed to load activity log."))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (loading) {

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/supabase/auth";
 import { GitTemplate } from "@/components/types";
 import { logActivity } from "@/lib/activity/logger";
 
@@ -15,13 +15,9 @@ export interface GitTemplateInput {
 }
 
 export async function getGitTemplates(): Promise<GitTemplate[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     throw new Error("Unauthorized");
   }
 
@@ -52,13 +48,9 @@ export async function getGitTemplates(): Promise<GitTemplate[]> {
 }
 
 export async function createGitTemplate(input: GitTemplateInput) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -106,13 +98,9 @@ export async function createGitTemplate(input: GitTemplateInput) {
 }
 
 export async function updateGitTemplate(id: string, input: Partial<GitTemplateInput>) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -146,13 +134,9 @@ export async function updateGitTemplate(id: string, input: Partial<GitTemplateIn
 }
 
 export async function deleteGitTemplate(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 

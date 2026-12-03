@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import { Modal } from "./Modal";
 import {
   X,
   Calendar,
@@ -197,7 +198,7 @@ export function TaskDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <Modal labelledBy="task-detail-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="relative w-full max-w-4xl max-h-[90vh] rounded-xl border border-white/10 bg-[#121217] shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-white/5">
@@ -216,7 +217,7 @@ export function TaskDetailModal({
                 autoFocus
               />
             ) : (
-              <h2 className="text-2xl font-bold text-white truncate">
+              <h2 id="task-detail-title" className="text-2xl font-bold text-white truncate">
                 {task.title}
               </h2>
             )}
@@ -240,7 +241,8 @@ export function TaskDetailModal({
               {isEditing ? "Cancel" : "Edit"}
             </button>
             <button
-              onClick={onClose}
+              aria-label="Close"
+            onClick={onClose}
               className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
             >
               <X className="w-5 h-5" />
@@ -541,6 +543,6 @@ export function TaskDetailModal({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

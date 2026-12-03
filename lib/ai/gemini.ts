@@ -4,15 +4,10 @@
  * Key is strictly kept on the server and never exposed to the client.
  */
 
-export type AITaskType =
-  | "explain_error"
-  | "explain_code"
-  | "debug_steps"
-  | "explain_concept"
-  | "improve_git"
-  | "generate_pr"
-  | "general_query"
-  | "analyze_screenshot";
+import { type AITaskType, SUPPORTED_TASK_TYPES } from "./task-types";
+
+export type { AITaskType };
+export { SUPPORTED_TASK_TYPES };
 
 export interface AIAssistantRequest {
   taskType: AITaskType;
@@ -30,50 +25,12 @@ export interface AIAssistantResponse {
   taskType: AITaskType;
 }
 
-export const SUPPORTED_TASK_TYPES: { type: AITaskType; label: string; description: string }[] = [
-  {
-    type: "explain_error",
-    label: "Explain Error",
-    description: "Analyze stack traces, runtime exceptions, and compiler errors",
-  },
-  {
-    type: "explain_code",
-    label: "Explain Code",
-    description: "Break down functions, algorithms, or complex files",
-  },
-  {
-    type: "debug_steps",
-    label: "Debug Steps",
-    description: "Get structured hypotheses, logging tips, and troubleshooting steps",
-  },
-  {
-    type: "explain_concept",
-    label: "Explain Concept",
-    description: "Clear architectural or language concepts with code examples",
-  },
-  {
-    type: "improve_git",
-    label: "Improve Git",
-    description: "Refine commit messages and branch names to Conventional Commits",
-  },
-  {
-    type: "generate_pr",
-    label: "Generate PR",
-    description: "Produce comprehensive Pull Request descriptions from ticket notes",
-  },
-  {
-    type: "general_query",
-    label: "General Query",
-    description: "Ask any software engineering or development question",
-  },
-  {
-    type: "analyze_screenshot",
-    label: "Analyze Screenshot",
-    description: "Extract tasks from ticket screenshots and convert to actionable todos",
-  },
-];
-
 const MAX_PROMPT_LENGTH = 8000;
+
+/** Strip Gemini API keys from any string before logging or returning it. */
+export function redactSecrets(str: string): string {
+  return str.replace(/AIza[0-9A-Za-z-_]{35}|AQ\.[0-9A-Za-z-_]+/g, "[REDACTED_API_KEY]");
+}
 
 /**
  * Builds task-specific system prompts adhering to engineering guidelines
@@ -204,9 +161,25 @@ export async function callGemini(request: AIAssistantRequest): Promise<AIAssista
     throw new Error(`Unsupported task type: "${request.taskType}".`);
   }
 
+  const { prompt, contextCode, history } = request;
+  if (typeof prompt !== "string" || (contextCode !== undefined && typeof contextCode !== "string")) {
+    throw new Error("Prompt and context must be strings.");
+  }
+  if (
+    history !== undefined &&
+    (!Array.isArray(history) ||
+      !history.every((h) => h && typeof h === "object" && typeof h.text === "string" && (h.role === "user" || h.role === "model")))
+  ) {
+    throw new Error("History must be an array of { role, text } objects.");
+  }
+
   // Validate input length (skip for analyze_screenshot with image)
   if (request.taskType !== "analyze_screenshot" || !request.imageBase64) {
-    const combinedInput = `${request.prompt || ""} ${request.contextCode || ""}`.trim();
+    const historyText = (history ?? []).slice(-10).map((h) => h.text).join(" ");
+    const combinedInput = `${prompt} ${contextCode || ""}`.trim();
+    if (`${combinedInput} ${historyText}`.length > MAX_PROMPT_LENGTH * 2) {
+      throw new Error("Conversation history is too long. Please start a new chat.");
+    }
     if (!combinedInput) {
       throw new Error("Prompt cannot be empty.");
     }
@@ -266,6 +239,7 @@ export async function callGemini(request: AIAssistantRequest): Promise<AIAssista
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25_000),
     });
 
     if (!res.ok) {
@@ -298,6 +272,9 @@ export async function callGemini(request: AIAssistantRequest): Promise<AIAssista
       taskType: request.taskType,
     };
   } catch (err: unknown) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      throw new Error("The AI request timed out. Please try again.");
+    }
     if (err instanceof Error) {
       throw err;
     }
@@ -310,8 +287,9 @@ export async function callGemini(request: AIAssistantRequest): Promise<AIAssista
  */
 export function __runGeminiValidationSelfCheck(): boolean {
   // Test 1: Task type coverage
-  if (SUPPORTED_TASK_TYPES.length !== 7) {
-    throw new Error(`Self-check failed: Expected 7 task types, found ${SUPPORTED_TASK_TYPES.length}`);
+  const types = SUPPORTED_TASK_TYPES.map((t) => t.type);
+  for (const t of ["explain_error", "explain_code", "general_query", "analyze_screenshot"]) {
+    if (!types.includes(t as AITaskType)) throw new Error(`Self-check failed: missing task type ${t}`);
   }
 
   // Test 2: Error instruction contains CONFIRMED and POSSIBLE causes

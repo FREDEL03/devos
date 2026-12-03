@@ -131,7 +131,7 @@ create table if not exists public.tasks (
   project_id uuid references public.projects(id) on delete set null,
   title text not null,
   description text,
-  status text not null default 'todo' check (status in ('todo', 'in_progress', 'completed')),
+  status text not null default 'todo' check (status in ('todo', 'in_progress', 'review', 'completed')),
   priority text not null default 'Medium' check (priority in ('High', 'Medium', 'Low')),
   completed boolean not null default false,
   due_date text,

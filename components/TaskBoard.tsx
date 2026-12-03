@@ -20,7 +20,7 @@ import { toast } from "./Toast";
 interface TaskBoardProps {
   tasks: Task[];
   projects: Project[] | { id: string; name: string }[];
-  onTasksChange: (tasks: Task[]) => void;
+  onTasksChange: React.Dispatch<React.SetStateAction<Task[]>>;
   onOpenTaskDetail: (task: Task) => void;
 }
 
@@ -121,16 +121,11 @@ export function TaskBoard({
     if (newStatus === oldStatus) return;
 
     // Optimistic update
-    const updatedTasks = tasks.map((t) =>
-      t.id === taskId
-        ? {
-            ...t,
-            status: newStatus,
-            completed: newStatus === "completed",
-          }
-        : t
+    onTasksChange((prev) =>
+      prev.map((t) =>
+        t.id === taskId ? { ...t, status: newStatus, completed: newStatus === "completed" } : t
+      )
     );
-    onTasksChange(updatedTasks);
 
     setIsUpdating(true);
     try {
@@ -149,7 +144,7 @@ export function TaskBoard({
     } catch (err: any) {
       console.error("Failed to update task status:", err);
       // Revert optimistic update
-      onTasksChange(tasks);
+      onTasksChange((prev) => prev.map((t) => (t.id === taskId ? task : t)));
       toast.error("Move failed", {
         description: err.message || "Could not update task status",
       });

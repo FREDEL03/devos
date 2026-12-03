@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Modal } from "./Modal";
 import { X, Plus, Pencil, Image as ImageIcon } from "./icons";
 import { Priority, Task, TaskStatus } from "./types";
 import { TaskInput } from "@/app/tasks/actions";
@@ -95,7 +96,7 @@ export function TaskModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <Modal labelledBy="task-modal-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4" disableClose={loading}>
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
@@ -114,7 +115,7 @@ export function TaskModal({
               )}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 id="task-modal-title" className="text-base font-semibold text-white">
                 {isEditing ? "Edit Task" : "Create New Task"}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -137,7 +138,8 @@ export function TaskModal({
               </button>
             )}
             <button
-              onClick={onClose}
+              aria-label="Close"
+            onClick={onClose}
               disabled={loading}
               className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
             >
@@ -283,6 +285,6 @@ export function TaskModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

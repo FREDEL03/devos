@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/supabase/auth";
 import { Project, ProjectStatus } from "@/components/types";
 import { logActivity } from "@/lib/activity/logger";
 
@@ -15,14 +15,18 @@ export interface ProjectInput {
   target_date?: string | null;
 }
 
-export async function getProjects(): Promise<Project[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+const STATUSES: ProjectStatus[] = ["Planning", "In Progress", "Review", "Completed", "Archived"];
 
-  if (authError || !user) {
+function validateInput(input: { status?: string; progress?: number }) {
+  if (input.status !== undefined && !STATUSES.includes(input.status as ProjectStatus)) return "Invalid status.";
+  if (input.progress !== undefined && !Number.isFinite(input.progress)) return "Invalid progress.";
+  return null;
+}
+
+export async function getProjects(): Promise<Project[]> {
+  const { supabase, user } = await requireUser();
+
+  if (!user) {
     throw new Error("Unauthorized");
   }
 
@@ -85,13 +89,9 @@ export async function getProjects(): Promise<Project[]> {
 }
 
 export async function createProject(input: ProjectInput) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -99,6 +99,9 @@ export async function createProject(input: ProjectInput) {
   if (!name) {
     return { error: "Project name is required." };
   }
+
+  const inputError = validateInput(input);
+  if (inputError) return { error: inputError };
 
   const tech = input.technology_stack || [];
   const status = input.status || "In Progress";
@@ -139,15 +142,14 @@ export async function createProject(input: ProjectInput) {
 }
 
 export async function updateProject(id: string, input: Partial<ProjectInput>) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
+
+  const inputError = validateInput(input);
+  if (inputError) return { error: inputError };
 
   const payload: Record<string, unknown> = {};
   if (input.name !== undefined) {
@@ -202,13 +204,9 @@ export async function archiveProject(id: string) {
 }
 
 export async function deleteProject(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser, ownsProject } from "@/lib/supabase/auth";
 import { Priority, TaskStatus } from "@/components/types";
 import { logActivity } from "@/lib/activity/logger";
 
@@ -24,13 +24,9 @@ function validateEnums(input: { priority?: string; status?: string }) {
 }
 
 export async function getTasks() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     throw new Error("Unauthorized");
   }
 
@@ -53,13 +49,9 @@ export async function getTasks() {
 }
 
 export async function createTask(input: TaskInput) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -70,6 +62,8 @@ export async function createTask(input: TaskInput) {
 
   const enumError = validateEnums(input);
   if (enumError) return { error: enumError };
+
+  if (!(await ownsProject(supabase, user.id, input.project_id))) return { error: "Project not found." };
 
   const priority = input.priority || "Medium";
   const status = input.status || "todo";
@@ -109,13 +103,9 @@ export async function createTask(input: TaskInput) {
 }
 
 export async function updateTask(id: string, input: Partial<TaskInput> & { completed?: boolean }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -133,7 +123,10 @@ export async function updateTask(id: string, input: Partial<TaskInput> & { compl
   }
   if (input.description !== undefined) updatePayload.description = input.description?.trim() || null;
   if (input.priority !== undefined) updatePayload.priority = input.priority;
-  if (input.project_id !== undefined) updatePayload.project_id = input.project_id || null;
+  if (input.project_id !== undefined) {
+    if (!(await ownsProject(supabase, user.id, input.project_id))) return { error: "Project not found." };
+    updatePayload.project_id = input.project_id || null;
+  }
   if (input.due_date !== undefined) updatePayload.due_date = input.due_date?.trim() || null;
 
   if (input.completed !== undefined) {
@@ -178,13 +171,9 @@ export async function updateTask(id: string, input: Partial<TaskInput> & { compl
 }
 
 export async function deleteTask(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 

@@ -14,6 +14,8 @@ export interface GetActivityLogsOptions {
 }
 
 const PAGE_SIZE = 25;
+const COPY_ENTITY_TYPES = ["snippet", "git"];
+const COPY_METADATA_KEYS = ["snippetTitle", "language", "field"];
 
 export async function getActivityLogs(
   opts: GetActivityLogsOptions = {}
@@ -29,7 +31,7 @@ export async function getActivityLogs(
   }
 
   const page = Math.max(1, opts.page ?? 1);
-  const pageSize = opts.pageSize ?? PAGE_SIZE;
+  const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize ?? PAGE_SIZE) || PAGE_SIZE));
   const from = (page - 1) * pageSize;
   const to = from + pageSize; // fetch one extra to determine hasMore
 
@@ -85,15 +87,19 @@ export async function logCopyActivity(
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user || !COPY_ENTITY_TYPES.includes(entityType)) return;
+
+  const safeMeta = metadata
+    ? Object.fromEntries(Object.entries(metadata).filter(([k]) => COPY_METADATA_KEYS.includes(k)))
+    : null;
 
   await supabase.from("activity_logs").insert({
     user_id: user.id,
     action: `${entityType}.copied`,
     entity_type: entityType,
     entity_id: entityId ?? null,
-    description,
-    metadata: metadata ?? null,
+    description: String(description ?? "").slice(0, 200),
+    metadata: safeMeta,
   });
   // Failures intentionally ignored — copy logging is best-effort
 }

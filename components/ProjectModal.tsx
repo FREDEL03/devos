@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Modal } from "./Modal";
 import { X, Plus, Pencil, FolderGit2 } from "./icons";
 import { Project, ProjectStatus } from "./types";
 import { ProjectInput } from "@/app/projects/actions";
@@ -98,7 +99,7 @@ export function ProjectModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <Modal labelledBy="project-modal-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4" disableClose={loading}>
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
@@ -113,7 +114,7 @@ export function ProjectModal({
               {isEditing ? <Pencil className="w-4 h-4" /> : <FolderGit2 className="w-4 h-4" />}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 id="project-modal-title" className="text-base font-semibold text-white">
                 {isEditing ? "Edit Project" : "Create New Project"}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -124,6 +125,7 @@ export function ProjectModal({
             </div>
           </div>
           <button
+            aria-label="Close"
             onClick={onClose}
             disabled={loading}
             className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
@@ -275,6 +277,6 @@ export function ProjectModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Modal } from "./Modal";
 import { X, Code2, Plus, Pencil } from "./icons";
 import { CodeSnippet } from "./types";
 import { SnippetInput } from "@/app/snippets/actions";
@@ -111,7 +112,7 @@ export function SnippetModal({
     .filter(Boolean);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <Modal labelledBy="snippet-modal-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4" disableClose={loading}>
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
@@ -126,7 +127,7 @@ export function SnippetModal({
               {isEditing ? <Pencil className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 id="snippet-modal-title" className="text-base font-semibold text-white">
                 {isEditing ? "Edit Code Snippet" : "Save Code Snippet"}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -137,6 +138,7 @@ export function SnippetModal({
             </div>
           </div>
           <button
+            aria-label="Close"
             onClick={onClose}
             disabled={loading}
             className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
@@ -273,6 +275,6 @@ export function SnippetModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

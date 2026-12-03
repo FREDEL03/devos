@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Modal } from "./Modal";
 import { X, GraduationCap, Calendar, Sparkles, AlertCircle } from "./icons";
 import { LearningEntry, LearningCategory, LearningStatus } from "./types";
 import { LearningEntryInput } from "@/app/learning/actions";
@@ -113,7 +114,7 @@ export function LearningModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <Modal labelledBy="learning-modal-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-xl rounded-2xl border border-white/10 bg-[#121217] p-6 shadow-2xl my-8">
         <div className="flex items-center justify-between pb-4 border-b border-white/5">
           <div className="flex items-center gap-2.5">
@@ -121,7 +122,7 @@ export function LearningModal({
               <GraduationCap className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 id="learning-modal-title" className="text-base font-semibold text-white">
                 {initialData ? "Edit Learning Topic" : "Add New Learning Topic"}
               </h2>
               <p className="text-xs text-zinc-400">Track technical mastery, resources, and goals</p>
@@ -129,6 +130,7 @@ export function LearningModal({
           </div>
           <button
             type="button"
+            aria-label="Close"
             onClick={onClose}
             className="rounded-lg p-1.5 text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
           >
@@ -314,6 +316,6 @@ export function LearningModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

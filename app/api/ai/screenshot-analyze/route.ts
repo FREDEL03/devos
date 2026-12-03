@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { callGemini } from "@/lib/ai/gemini";
+import { callGemini, redactSecrets } from "@/lib/ai/gemini";
+import { isRateLimited } from "@/lib/ai/rate-limit";
 import { logActivity } from "@/lib/activity/logger";
 
 export const maxDuration = 30; // Allow longer for image processing
@@ -21,19 +22,28 @@ export async function POST(req: Request) {
       );
     }
 
+    if (Number(req.headers.get("content-length")) > 7 * 1024 * 1024) {
+      return NextResponse.json({ error: "Image too large. Maximum size is 5MB." }, { status: 413 });
+    }
+
+    if (await isRateLimited(supabase, user.id, "screenshot.uploaded", 10)) {
+      return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
+    }
+
     // 2. Parse and validate request body
     const body = await req.json().catch(() => null);
-    if (!body || !body.imageBase64 || !body.imageMimeType) {
+    if (!body || typeof body.imageBase64 !== "string" || typeof body.imageMimeType !== "string" || !body.imageBase64) {
       return NextResponse.json(
         { error: "Invalid request payload. 'imageBase64' and 'imageMimeType' are required." },
         { status: 400 }
       );
     }
 
-    const { imageBase64, imageMimeType } = body;
+    const { imageBase64 } = body;
+    const imageMimeType = body.imageMimeType === "image/jpg" ? "image/jpeg" : body.imageMimeType;
 
     // Validate MIME type
-    const allowedMimeTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+    const allowedMimeTypes = ["image/png", "image/jpeg", "image/webp"];
     if (!allowedMimeTypes.includes(imageMimeType)) {
       return NextResponse.json(
         { error: `Unsupported image format. Allowed: ${allowedMimeTypes.join(", ")}` },
@@ -89,7 +99,7 @@ export async function POST(req: Request) {
     } catch (parseError) {
       console.error("Failed to parse Gemini response as JSON:", result.content);
       return NextResponse.json(
-        { error: "AI response could not be parsed as valid task list.", rawResponse: result.content },
+        { error: "AI response could not be parsed as valid task list." },
         { status: 500 }
       );
     }
@@ -104,12 +114,12 @@ export async function POST(req: Request) {
 
     // Clean and validate each task
     const validatedTasks = extractedTasks
-      .filter((task) => task.title && typeof task.title === "string")
+      .filter((task) => task && typeof task === "object" && typeof task.title === "string" && task.title.trim())
       .map((task) => ({
         title: task.title.trim(),
-        description: task.description ? task.description.trim() : undefined,
+        description: typeof task.description === "string" ? task.description.trim() : undefined,
         priority: task.priority && ["High", "Medium", "Low"].includes(task.priority) ? task.priority : undefined,
-        due_date: task.due_date && /^\d{4}-\d{2}-\d{2}$/.test(task.due_date) ? task.due_date : undefined,
+        due_date: typeof task.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(task.due_date) ? task.due_date : undefined,
       }))
       .slice(0, 10); // Limit to 10 tasks
 
@@ -128,13 +138,7 @@ export async function POST(req: Request) {
       model: result.model,
     });
   } catch (err: unknown) {
-    const rawMessage =
-      err instanceof Error ? err.message : "Failed to process screenshot analysis.";
-    // Ensure credentials never leak
-    const sanitized = rawMessage.replace(
-      /AIza[0-9A-Za-z-_]{35}|AQ\.[0-9A-Za-z-_]+/g,
-      "[REDACTED_API_KEY]"
-    );
+    const sanitized = redactSecrets(err instanceof Error ? err.message : "Failed to process screenshot analysis.");
     console.error("Screenshot analysis error:", sanitized);
 
     // Log failure
@@ -154,6 +158,8 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({ error: sanitized }, { status: 500 });
+    // Only our own Gemini/config errors are safe to show; internal errors (TypeError etc.) stay generic.
+    const safe = err instanceof Error && err.constructor === Error;
+    return NextResponse.json({ error: safe ? sanitized : "Failed to process screenshot analysis." }, { status: 500 });
   }
 }

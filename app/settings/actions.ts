@@ -1,23 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/supabase/auth";
 import { UserSettings, UserDataStats, DEFAULT_USER_SETTINGS } from "@/components/types";
 import { verifyGeminiConnection } from "@/lib/ai/gemini";
 import { logActivity } from "@/lib/activity/logger";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 
 /**
  * Get the current authenticated user's settings.
- * Returns default settings if no record exists yet or if the table is pending migration.
+ * Returns defaults if no record exists yet; throws on a DB read error.
  */
 export async function getUserSettings(): Promise<UserSettings> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     throw new Error("Unauthorized. Please log in to view settings.");
   }
 
@@ -29,8 +26,7 @@ export async function getUserSettings(): Promise<UserSettings> {
       .maybeSingle();
 
     if (error) {
-      console.warn("Could not load user_settings from DB (falling back to defaults):", error.message);
-      return { ...DEFAULT_USER_SETTINGS, user_id: user.id };
+      throw new Error(`Could not load settings: ${error.message}`);
     }
 
     if (!data) {
@@ -55,8 +51,8 @@ export async function getUserSettings(): Promise<UserSettings> {
       updated_at: data.updated_at,
     };
   } catch (err) {
-    console.warn("Settings fetch fallback:", err);
-    return { ...DEFAULT_USER_SETTINGS, user_id: user.id };
+    console.error("Settings fetch failed:", err);
+    throw err;
   }
 }
 
@@ -66,13 +62,9 @@ export async function getUserSettings(): Promise<UserSettings> {
 export async function updateUserSettings(
   settings: Partial<UserSettings>
 ): Promise<{ success?: boolean; data?: UserSettings; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized. Please log in." };
   }
 
@@ -85,6 +77,11 @@ export async function updateUserSettings(
   const validViews = ["List", "Grid"];
   const validSorts = ["priority", "due_date", "created_at", "title"];
   const validStyles = ["concise", "balanced", "detailed"];
+  const columns = [
+    "theme", "accent_color", "date_format", "time_format", "preferred_language",
+    "default_task_priority", "default_task_view", "default_task_sort", "default_landing",
+    "response_style", "sidebar_collapsed", "compact_density",
+  ] as const;
 
   if (settings.theme && !validThemes.includes(settings.theme)) {
     return { error: `Invalid theme: "${settings.theme}"` };
@@ -112,11 +109,10 @@ export async function updateUserSettings(
   }
 
   try {
-    const payload = {
-      user_id: user.id,
-      ...settings,
-      updated_at: new Date().toISOString(),
-    };
+    const picked = Object.fromEntries(
+      columns.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]])
+    );
+    const payload = { ...picked, user_id: user.id, updated_at: new Date().toISOString() };
 
     const { data, error } = await supabase
       .from("user_settings")
@@ -137,7 +133,7 @@ export async function updateUserSettings(
       entityType: "settings",
       description: "Updated settings",
       // ponytail: only log key names, not values — some settings (theme, accent) are safe but we keep it minimal
-      metadata: { changedKeys: Object.keys(settings).filter((k) => k !== "user_id") },
+      metadata: { changedKeys: Object.keys(picked) },
     });
 
     return { success: true, data: data as UserSettings };
@@ -160,21 +156,22 @@ export async function updateUserProfile(
     return { error: "Display name cannot be empty." };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized." };
+  }
+
+  const avatar = avatarUrl?.trim() || null;
+  if (avatar && (avatar.length > 500 || !/^https:\/\//i.test(avatar))) {
+    return { error: "Avatar URL must be an https URL up to 500 characters." };
   }
 
   // 1. Update auth.users metadata
   const { error: userError } = await (supabase.auth as any).updateUser({
     data: {
       full_name: trimmedName,
-      avatar_url: avatarUrl?.trim() || null,
+      avatar_url: avatar,
     },
   });
 
@@ -183,18 +180,17 @@ export async function updateUserProfile(
   }
 
   // 2. Sync to public.profiles table
-  await supabase
-    .from("profiles")
-    .upsert({
-      id: user.id,
-      email: user.email,
-      full_name: trimmedName,
-      avatar_url: avatarUrl?.trim() || null,
-      updated_at: new Date().toISOString(),
-    })
-    .catch((err: unknown) => {
-      console.warn("Could not sync to profiles table:", err);
-    });
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    id: user.id,
+    email: user.email,
+    full_name: trimmedName,
+    avatar_url: avatar,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (profileError) {
+    return { error: profileError.message };
+  }
 
   revalidatePath("/", "layout");
 
@@ -202,7 +198,7 @@ export async function updateUserProfile(
     action: "profile.updated",
     entityType: "profile",
     description: "Updated profile information",
-    metadata: { hasAvatarUrl: Boolean(avatarUrl?.trim()) },
+    metadata: { hasAvatarUrl: Boolean(avatar) },
   });
 
   return { success: true };
@@ -212,21 +208,17 @@ export async function changePassword(
   newPassword: string,
   confirmPassword: string
 ): Promise<{ success?: boolean; error?: string }> {
-  if (!newPassword || newPassword.length < 6) {
-    return { error: "New password must be at least 6 characters long." };
+  if (!newPassword || newPassword.length < MIN_PASSWORD_LENGTH) {
+    return { error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters long.` };
   }
 
   if (newPassword !== confirmPassword) {
     return { error: "Passwords do not match." };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized. Please log in again." };
   }
 
@@ -245,13 +237,9 @@ export async function changePassword(
  * Retrieve counts of user records across all DevOS modules.
  */
 export async function getUserDataStats(): Promise<UserDataStats> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return {
       tasksCount: 0,
       projectsCount: 0,
@@ -291,18 +279,14 @@ export async function exportUserData(): Promise<{
   workLogs: unknown[];
   learningEntries: unknown[];
 }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     throw new Error("Unauthorized.");
   }
 
   const [settings, tasksRes, projectsRes, snippetsRes, logsRes, learningRes] = await Promise.all([
-    getUserSettings().catch(() => DEFAULT_USER_SETTINGS),
+    getUserSettings(),
     supabase.from("tasks").select("*").eq("user_id", user.id),
     supabase.from("projects").select("*").eq("user_id", user.id),
     supabase.from("code_snippets").select("*").eq("user_id", user.id),
@@ -328,13 +312,9 @@ export async function exportUserData(): Promise<{
 export async function clearUserCollection(
   collection: "tasks" | "projects" | "code_snippets" | "work_logs" | "learning_entries"
 ): Promise<{ success?: boolean; error?: string; count?: number }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized." };
   }
 

@@ -46,6 +46,7 @@ import {
 import { clientSignout } from "@/lib/auth/client";
 import { toast } from "@/components/Toast";
 import { confirmDialog } from "@/components/ConfirmDialog";
+import { Modal } from "@/components/Modal";
 
 type SettingsSection =
   | "general"
@@ -203,12 +204,15 @@ export function SettingsManager({
 
   // Section 2 & 5 & 7: Save user settings
   const handleSaveSettings = (partial: Partial<UserSettings>, successLabel = "Settings saved successfully.") => {
-    const updated = { ...settings, ...partial };
-    setSettings(updated);
+    const previous = settings;
+    setSettings({ ...settings, ...partial });
 
     startTransition(async () => {
-      const res = await updateUserSettings(updated);
+      const res = await updateUserSettings(partial);
       if (res.error) {
+        // revert only the keys we changed, keep any concurrent edits
+        const rollback = Object.fromEntries(Object.keys(partial).map((k) => [k, previous[k as keyof UserSettings]]));
+        setSettings((cur) => ({ ...cur, ...rollback }));
         showNotification("error", res.error);
       } else {
         showNotification("success", successLabel);
@@ -1222,14 +1226,22 @@ export function SettingsManager({
 
       {/* Confirmation Modal for Destructive Data Clear */}
       {clearModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
+        <Modal
+          labelledBy="clear-data-title"
+          onClose={() => {
+            setClearModalOpen(false);
+            setConfirmText("");
+          }}
+          disableClose={isPending}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
+        >
           <div className="w-full max-w-md rounded-xl border border-rose-500/30 bg-[#121217] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center gap-3 pb-3 border-b border-white/5">
               <div className="h-8 w-8 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center">
                 <Trash2 className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Confirm Data Removal</h3>
+                <h3 id="clear-data-title" className="text-sm font-semibold text-white">Confirm Data Removal</h3>
                 <p className="text-xs text-zinc-400">
                   Target collection: <span className="font-mono text-rose-400">{collectionToClear}</span>
                 </p>
@@ -1274,7 +1286,7 @@ export function SettingsManager({
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, DragEvent } from "react";
+import { Modal } from "./Modal";
 import { Upload, X, Image as ImageIcon, Loader2, AlertCircle } from "./icons";
 
 interface ScreenshotUploadModalProps {
@@ -106,17 +107,18 @@ export function ScreenshotUploadModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <Modal labelledBy="screenshot-modal-title" onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" disableClose={isAnalyzing}>
       <div className="relative w-full max-w-md rounded-xl border border-white/10 bg-[#121217] p-5 shadow-2xl">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between border-b border-white/5 pb-3">
           <div>
-            <h3 className="text-base font-semibold text-white">Import from Screenshot</h3>
+            <h3 id="screenshot-modal-title" className="text-base font-semibold text-white">Import from Screenshot</h3>
             <p className="mt-0.5 text-xs text-zinc-400">
               Upload a work ticket screenshot to generate tasks automatically
             </p>
           </div>
           <button
+            aria-label="Close"
             onClick={handleClose}
             className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
             disabled={isAnalyzing}
@@ -255,6 +257,6 @@ export function ScreenshotUploadModal({
           </ul>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

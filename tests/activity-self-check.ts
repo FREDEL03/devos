@@ -1,3 +1,4 @@
+import assert from "node:assert";
 /**
  * Self-check for activity log service contracts.
  * Run: npx ts-node -e "require('./tests/activity-self-check')"
@@ -24,7 +25,7 @@ for (const action of VALID_ACTIONS) {
     throw new Error(`Action "${action}" has empty segment`);
   }
 }
-console.assert(VALID_ACTIONS.length >= 20, "Expected at least 20 action types");
+assert.ok(VALID_ACTIONS.length >= 20, "Expected at least 20 action types");
 
 // Verify no sensitive fields in metadata keys
 const FORBIDDEN_METADATA_KEYS = ["password", "token", "secret", "api_key", "apiKey", "credential"];
@@ -52,6 +53,6 @@ try {
 } catch {
   caught = true;
 }
-console.assert(caught, "Should have caught forbidden key 'password'");
+assert.ok(caught, "Should have caught forbidden key 'password'");
 
 console.log("✓ All activity log self-checks passed");

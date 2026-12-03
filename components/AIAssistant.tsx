@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Sparkles, Copy, Check, Send, Code2, AlertCircle, RotateCcw } from "./icons";
-import { AITaskType, SUPPORTED_TASK_TYPES } from "@/lib/ai/gemini";
+import { AITaskType, SUPPORTED_TASK_TYPES } from "@/lib/ai/task-types";
 import { toast } from "./Toast";
 import { confirmDialog } from "./ConfirmDialog";
 

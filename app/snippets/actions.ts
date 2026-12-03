@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/supabase/auth";
 import { CodeSnippet } from "@/components/types";
 import { logActivity } from "@/lib/activity/logger";
 
@@ -14,13 +14,9 @@ export interface SnippetInput {
 }
 
 export async function getSnippets(): Promise<CodeSnippet[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     throw new Error("Unauthorized");
   }
 
@@ -50,13 +46,9 @@ export async function getSnippets(): Promise<CodeSnippet[]> {
 }
 
 export async function createSnippet(input: SnippetInput) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -105,13 +97,9 @@ export async function createSnippet(input: SnippetInput) {
 }
 
 export async function updateSnippet(id: string, input: Partial<SnippetInput>) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 
@@ -171,13 +159,9 @@ export async function updateSnippet(id: string, input: Partial<SnippetInput>) {
 }
 
 export async function deleteSnippet(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "Unauthorized" };
   }
 

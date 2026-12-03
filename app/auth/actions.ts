@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity/logger";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 
 export interface AuthActionResult {
   error?: string;
@@ -50,8 +51,8 @@ export async function signup(formData: FormData): Promise<AuthActionResult> {
     return { error: "Email and password are required." };
   }
 
-  if (password.length < 6) {
-    return { error: "Password must be at least 6 characters long." };
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.` };
   }
 
   if (password !== confirmPassword) {

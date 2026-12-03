@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/supabase/auth";
 import { LearningEntry, LearningCategory, LearningStatus } from "@/components/types";
 import { logActivity } from "@/lib/activity/logger";
 
@@ -16,28 +16,19 @@ export interface LearningEntryInput {
   notes?: string | null;
 }
 
-export async function getLearningEntries(): Promise<LearningEntry[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+const STATUSES = ["To Learn", "In Progress", "Completed", "Reviewing"];
+const LEVELS = ["Beginner", "Intermediate", "Advanced", "Exploratory"];
 
-  if (authError || !user) {
-    return [];
-  }
+function validateInput(input: Partial<LearningEntryInput>) {
+  if (input.status !== undefined && !STATUSES.includes(input.status)) return "Invalid status.";
+  if (input.level !== undefined && !LEVELS.includes(input.level)) return "Invalid level.";
+  if (input.category !== undefined && (typeof input.category !== "string" || !input.category.trim())) return "Invalid category.";
+  if (input.mastery_percentage !== undefined && !Number.isFinite(input.mastery_percentage)) return "Invalid mastery percentage.";
+  return null;
+}
 
-  const { data, error } = await supabase
-    .from("learning_entries")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching learning entries:", error.message);
-    return [];
-  }
-
-  return (data || []).map((row: any) => ({
+function toEntry(row: any): LearningEntry {
+  return {
     id: row.id,
     user_id: row.user_id,
     title: row.title || row.topic || "Untitled Topic",
@@ -51,19 +42,35 @@ export async function getLearningEntries(): Promise<LearningEntry[]> {
     notes: row.notes || null,
     created_at: row.created_at,
     updated_at: row.updated_at,
-  }));
+  };
+}
+
+export async function getLearningEntries(): Promise<LearningEntry[]> {
+  const { supabase, user } = await requireUser();
+
+  if (!user) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("learning_entries")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching learning entries:", error.message);
+    throw new Error(error.message);
+  }
+
+  return (data || []).map(toEntry);
 }
 
 export async function createLearningEntry(
   input: LearningEntryInput
 ): Promise<{ data?: LearningEntry; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "You must be signed in to add learning topics." };
   }
 
@@ -71,6 +78,9 @@ export async function createLearningEntry(
   if (!trimmedTitle) {
     return { error: "Topic title is required." };
   }
+
+  const inputError = validateInput(input);
+  if (inputError) return { error: inputError };
 
   const mastery = Math.min(
     100,
@@ -82,7 +92,7 @@ export async function createLearningEntry(
     title: trimmedTitle,
     topic: trimmedTitle,
     description: input.description?.trim() || null,
-    category: input.category || "General",
+    category: input.category?.trim() || "General",
     status: input.status || (mastery === 100 ? "Completed" : "In Progress"),
     target_date: input.target_date?.trim() || null,
     level: input.level || "Intermediate",
@@ -104,22 +114,7 @@ export async function createLearningEntry(
   revalidatePath("/learning");
   revalidatePath("/");
 
-  const row = data as any;
-  const created: LearningEntry = {
-    id: row.id,
-    user_id: row.user_id,
-    title: row.title || row.topic,
-    topic: row.topic || row.title,
-    description: row.description,
-    category: row.category,
-    status: row.status,
-    target_date: row.target_date,
-    level: row.level,
-    mastery_percentage: row.mastery_percentage,
-    notes: row.notes,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
+  const created = toEntry(data);
 
   await logActivity({
     action: "learning.created",
@@ -136,15 +131,14 @@ export async function updateLearningEntry(
   id: string,
   input: Partial<LearningEntryInput>
 ): Promise<{ data?: LearningEntry; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { error: "You must be signed in to update a learning topic." };
   }
+
+  const inputError = validateInput(input);
+  if (inputError) return { error: inputError };
 
   const payload: Record<string, any> = {};
 
@@ -160,7 +154,7 @@ export async function updateLearningEntry(
   }
 
   if (input.category !== undefined) {
-    payload.category = input.category;
+    payload.category = input.category.trim();
   }
 
   if (input.status !== undefined) {
@@ -176,7 +170,7 @@ export async function updateLearningEntry(
   }
 
   if (input.mastery_percentage !== undefined) {
-    const m = Math.min(100, Math.max(0, Number(input.mastery_percentage) || 0));
+    const m = Math.min(100, Math.max(0, Number(input.mastery_percentage)));
     payload.mastery_percentage = m;
     if (m === 100 && (!input.status || input.status === "In Progress")) {
       payload.status = "Completed";
@@ -203,22 +197,7 @@ export async function updateLearningEntry(
   revalidatePath("/learning");
   revalidatePath("/");
 
-  const row = data as any;
-  const updated: LearningEntry = {
-    id: row.id,
-    user_id: row.user_id,
-    title: row.title || row.topic,
-    topic: row.topic || row.title,
-    description: row.description,
-    category: row.category,
-    status: row.status,
-    target_date: row.target_date,
-    level: row.level,
-    mastery_percentage: row.mastery_percentage,
-    notes: row.notes,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
+  const updated = toEntry(data);
 
   const isCompleted = updated.status === "Completed" && input.status === "Completed";
   await logActivity({
@@ -239,13 +218,9 @@ export async function updateLearningEntry(
 }
 
 export async function deleteLearningEntry(id: string): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { success: false, error: "Unauthorized." };
   }
 
@@ -271,24 +246,4 @@ export async function deleteLearningEntry(id: string): Promise<{ success: boolea
   });
 
   return { success: true };
-}
-
-/**
- * Async self-check for learning validation rules.
- */
-export async function __runLearningValidationSelfCheck(): Promise<boolean> {
-  const categories = [
-    "Laravel",
-    "Next.js",
-    "React",
-    "TypeScript",
-    "SQL",
-    "AI Integration",
-    "Software Engineering",
-    "DevOps",
-  ];
-  if (categories.length !== 8) {
-    throw new Error("Categories mismatch in self-check");
-  }
-  return true;
 }

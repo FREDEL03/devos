@@ -13,7 +13,9 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    return supabaseResponse;
+    return new NextResponse("Server misconfigured: Supabase environment variables are missing.", {
+      status: 500,
+    });
   }
 
   const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
@@ -39,10 +41,9 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isAuthRoute =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/signup") ||
-    pathname.startsWith("/auth");
+  const isAuthRoute = ["/login", "/signup", "/auth"].some(
+    (p) => pathname === p || pathname.startsWith(p + "/")
+  );
 
   // If user is NOT authenticated and trying to access protected route:
   if (!user && !isAuthRoute) {
@@ -54,15 +55,13 @@ export async function updateSession(request: NextRequest) {
     }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("redirectTo", pathname);
     return NextResponse.redirect(url);
   }
 
   // If user IS authenticated and trying to visit login/signup:
-  if (user && isAuthRoute && !pathname.startsWith("/auth/callback")) {
+  if (user && isAuthRoute && pathname !== "/auth/callback") {
     const url = request.nextUrl.clone();
     url.pathname = "/";
-    url.searchParams.delete("redirectTo");
     return NextResponse.redirect(url);
   }
 
