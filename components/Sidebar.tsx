@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { isAdminAction } from "@/app/admin/actions";
 import {
   LayoutDashboard,
   CheckSquare,
@@ -13,6 +15,7 @@ import {
   Settings,
   X,
   LogOut,
+  Shield,
 } from "./icons";
 import Logo from "./Logo";
 import { NavTab } from "./types";
@@ -46,6 +49,11 @@ export function Sidebar({
   user,
   onSignOut,
 }: SidebarProps) {
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    isAdminAction().then(setIsAdmin).catch(() => {});
+  }, []);
+
   const displayName = user?.fullName || user?.email?.split("@")[0] || "Developer";
   const displayEmail = user?.email || "active session";
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -158,6 +166,15 @@ export function Sidebar({
 
       {/* Footer info / developer card */}
       <div className="p-4 border-t border-white/5">
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="mb-3 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-violet-300 hover:bg-violet-500/10 transition-colors"
+          >
+            <Shield className="w-4 h-4" />
+            Admin
+          </Link>
+        )}
         <div className="flex items-center gap-3 rounded-lg bg-white/[0.02] border border-white/5 p-2.5">
           <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-xs font-bold text-white shadow-inner shrink-0">
             {initials}

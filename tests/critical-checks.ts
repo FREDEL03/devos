@@ -9,6 +9,7 @@ import {
   generatePrTitle,
   __runGitGeneratorSelfCheck,
 } from "../lib/git/generator";
+import { isAdminEmail } from "../lib/admin/emails";
 import { SUPPORTED_TASK_TYPES, __runGeminiValidationSelfCheck, redactSecrets } from "../lib/ai/gemini";
 
 console.log("▶ [Test 1] Git Generator Rules...");
@@ -139,5 +140,14 @@ assert.strictEqual(getActiveDialog(), null);
 
 void dialogPromise.then(() => assert.strictEqual(resolvedValue, true));
 console.log("✓ ConfirmDialog state machine passed.");
+
+console.log("▶ [Test 8] Admin email allowlist...");
+assert.strictEqual(isAdminEmail("a@x.com", "a@x.com, B@x.com"), true);
+assert.strictEqual(isAdminEmail(" b@X.com ", "a@x.com,b@x.com"), true);
+assert.strictEqual(isAdminEmail("c@x.com", "a@x.com"), false);
+assert.strictEqual(isAdminEmail("a@x.com", ""), false);
+assert.strictEqual(isAdminEmail("a@x.com", ",,"), false);
+assert.strictEqual(isAdminEmail(null, "a@x.com"), false);
+console.log("✓ Admin email allowlist passed.");
 
 console.log("\n All Critical Logic & Security Checks Passed Successfully!");

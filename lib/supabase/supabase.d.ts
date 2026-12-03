@@ -36,6 +36,10 @@ declare module "@supabase/supabase-js" {
       [key: string]: unknown;
     };
     created_at?: string;
+    email_confirmed_at?: string | null;
+    last_sign_in_at?: string | null;
+    banned_until?: string | null;
+    new_email?: string | null;
   }
 
   export interface Session {
@@ -59,6 +63,12 @@ declare module "@supabase/supabase-js" {
     error: AuthError | null;
   }
 
+  export function createClient<Database = unknown>(
+    supabaseUrl: string,
+    supabaseKey: string,
+    options?: { auth?: { persistSession?: boolean; autoRefreshToken?: boolean } }
+  ): SupabaseClient<Database>;
+
   export interface SupabaseClient<Database = unknown> {
     from<T extends keyof Database extends "public" ? keyof Database["public"]["Tables"] : string>(
       relation: T
@@ -79,6 +89,12 @@ declare module "@supabase/supabase-js" {
         };
       }): Promise<AuthResponse>;
       signOut(): Promise<{ error: AuthError | null }>;
+      admin: {
+        listUsers(params?: { page?: number; perPage?: number }): Promise<{ data: { users: User[] }; error: AuthError | null }>;
+        getUserById(id: string): Promise<UserResponse>;
+        updateUserById(id: string, attrs: { ban_duration?: string }): Promise<UserResponse>;
+        deleteUser(id: string): Promise<{ data: unknown; error: AuthError | null }>;
+      };
       exchangeCodeForSession(code: string): Promise<{ data: { session: Session | null }; error: AuthError | null }>;
       onAuthStateChange(
         callback: (event: string, session: Session | null) => void

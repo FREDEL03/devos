@@ -14,6 +14,7 @@ const VALID_ACTIONS = [
   "learning.created", "learning.updated", "learning.completed", "learning.deleted",
   "settings.updated", "profile.updated",
   "auth.login", "auth.logout",
+  "admin.user_banned", "admin.user_unbanned", "admin.user_deleted",
 ];
 
 for (const action of VALID_ACTIONS) {
