@@ -2,7 +2,8 @@
 
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
-import { Flame, ArrowUpRight, Check } from "@/components/icons";
+import { ArrowUpRight, Check } from "@/components/icons";
+import Logo from "@/components/Logo";
 import { signup } from "@/app/auth/actions";
 import { toast } from "@/components/Toast";
 
@@ -51,9 +52,7 @@ export default function SignupPage() {
       <div className="w-full max-w-md">
         {/* Brand header */}
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30 mb-3 shadow-lg shadow-violet-900/20">
-            <Flame className="w-6 h-6 text-violet-400" />
-          </div>
+          <Logo className="h-12 w-12 mb-3 rounded-xl shadow-lg shadow-violet-900/20" />
           <h1 className="text-2xl font-bold tracking-tight text-white">
             Create DevOS Account
           </h1>

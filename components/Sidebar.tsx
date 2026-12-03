@@ -12,9 +12,9 @@ import {
   GraduationCap,
   Settings,
   X,
-  Flame,
   LogOut,
 } from "./icons";
+import Logo from "./Logo";
 import { NavTab } from "./types";
 import { confirmDialog } from "./ConfirmDialog";
 
@@ -91,9 +91,7 @@ export function Sidebar({
         {/* Brand header */}
         <div className="flex items-center justify-between px-5 py-5 border-b border-white/5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-600/20 text-violet-400 border border-violet-500/30">
-              <Flame className="w-5 h-5 text-violet-400" />
-            </div>
+            <Logo className="h-9 w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold tracking-tight text-white text-base">DevOS</span>
